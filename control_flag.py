@@ -112,11 +112,11 @@ def select_nsk_profile(target: str) -> str:
         raise NotImplementedError()
 
 
-def confirm(target_clusters: List[str], flag: str, action: str) -> bool:
+def confirm(target_clusters: List[str], flags: List[str], action: str) -> bool:
     logger.info("=======================================")
     logger.info(f"* Clusters: {', '.join(target_clusters)}")
     logger.info(f"* Action: {action}")
-    logger.info(f"* Flag: {flag}")
+    logger.info(f"* Flag: {', '.join(flags)}")
     logger.info("=======================================")
     try:
         resp = input("Please confirm the information above is correct. And press 'y' to continue... [N/y] ").strip().lower()
@@ -163,7 +163,7 @@ def read_flag(namespace: str, pod: str, flag: str, env: Optional[dict]) -> None:
         logger.error("Failed to query kubectl for webui pod: %s", e.stderr)
         raise
 
-def process_cluster(cluster: str, flag: str, action: str, run_nsk: bool, nsk_profile: str) -> None:
+def process_cluster(cluster: str, flags: List[str], action: str, run_nsk: bool, nsk_profile: str) -> None:
     logger.info(f"process_cluster: {cluster}")
     env = os.environ.copy()
 
@@ -178,20 +178,22 @@ def process_cluster(cluster: str, flag: str, action: str, run_nsk: bool, nsk_pro
     env["KUBECONFIG"] = kubeconfig_path
 
     namespace, pod = find_webui_namespace_pod(env)
-    logger.info(f"namespace: {namespace}")
-    logger.info(f"pod: {pod}")
+    logger.info(f"**** namespace: {namespace}")
+    logger.info(f"**** pod: {pod}")
 
-    if action == "read":
-        read_flag(namespace, pod, flag, env=env)
-    else:
-        set_flag(namespace, pod, flag, enable=(action=="enable"), env=env)
+    for flag in flags:
+        logger.info(f"**** {flag}")
+        if action == "read":
+            read_flag(namespace, pod, flag, env=env)
+        else:
+            set_flag(namespace, pod, flag, enable=(action=="enable"), env=env)
 
 def main() -> None:
     """Entry point"""
     import argparse
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("flag", type=str)
+    parser.add_argument("flags", action="extend", nargs="+", type=str)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--on", "--enable", help="Enable the control flag.", action="store_const", dest="action", const="enable")
     group.add_argument("--off", "--disable", help="Disable the control flag.", action="store_const", dest="action", const="disable")
@@ -211,12 +213,12 @@ def main() -> None:
 
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO, format='%(asctime)s -%(levelname)s -on line: %(lineno)d -%(message)s')
 
-    if confirm(target_clusters, args.flag, args.action):
+    if confirm(target_clusters, args.flags, args.action):
         for cluster in target_clusters:
-            logger.info(f"============ {cluster}")
+            logger.info(f"** {cluster}")
             process_cluster(
                 cluster=cluster,
-                flag=args.flag,
+                flags=args.flags,
                 action=args.action,
                 run_nsk=args.nsk,
                 nsk_profile=nsk_profile
