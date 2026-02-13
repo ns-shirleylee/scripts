@@ -29,7 +29,7 @@ DEPLOYMENT_WINDOW: dict[str, dict[str, str]] = {
     "stork-stg01-mp-iad0-nc4": {"start_time": "00:00", "end_time": "24:00"},
 }
 
-TARGET: dict[str, List[str]] = {
+CLUSTER: dict[str, List[str]] = {
     "ruh1": ["stork-ruh1-mp-prod-ruh1-nc1"],
     "am2": ["c4-am2"],
     "zur2": ["stork-zur2-mp-prod-zur2-nc1"],
@@ -65,6 +65,21 @@ TARGET: dict[str, List[str]] = {
         "stork-sin2-mp-prod-sin2-nc1",
         "stork-bom3-mp-prod-bom3-nc1",
     ],
+    "prod": [
+        "stork-ruh1-mp-prod-ruh1-nc1",
+        "c4-am2",
+        "stork-zur2-mp-prod-zur2-nc1",
+        "c4-fr4",
+        "stork-fra2-mp-prod-fra2-nc1",
+        "stork-lon3-mp-prod-lon3-nc1",
+        "stork-dfw3-mp-prod-dfw3-nc1",
+        "c4-sjc1",
+        "stork-sjc2-mp-prod-sjc2-nc1",
+        "c1-sv5",
+        "stork-mel2-mp-mel2-nc1",
+        "stork-sin2-mp-prod-sin2-nc1",
+        "stork-bom3-mp-prod-bom3-nc1",
+    ],
     "npe": [
         "stork-devint-automation-iad0-nc1",
         "stork-qa01-mp-npe-iad0-nc1",
@@ -91,7 +106,9 @@ def run_cmd(cmd: str, env: Optional[dict] = None, check: bool = True, capture_ou
 
 def select_clusters(target: str, action: str) -> List[str]:
     """Return list of clusters based on target specifier."""
-    clusters = TARGET[target]
+    clusters = CLUSTER[target]
+    if action == 'read':
+        return clusters
     current_time = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M")
     out_of_window_clusters = [
         cluster for cluster in clusters
@@ -104,9 +121,9 @@ def select_clusters(target: str, action: str) -> List[str]:
     return clusters
 
 def select_nsk_profile(target: str) -> str:
-    if target == "npe" or target in TARGET["npe"]:
+    if target == "npe" or target in CLUSTER["npe"]:
         return "nonprod"
-    elif target in TARGET.keys():
+    elif target in CLUSTER.keys():
         return "prod"
     else:
         raise NotImplementedError()
@@ -200,16 +217,16 @@ def main() -> None:
     group.add_argument("--read", help="Read the current control flag value.", action="store_const", dest="action", const="read")
     parser.add_argument("-v", "--verbose", action="store_true")
     parser.add_argument("--nsk", action="store_true")
-    parser.add_argument("-t", "--target", choices=list(TARGET.keys()), default="qa01")
+    parser.add_argument("-c", "--cluster", choices=list(CLUSTER.keys()), default="qa01")
 
     args = parser.parse_args()
 
-    target_clusters = select_clusters(args.target, args.action)
+    target_clusters = select_clusters(args.cluster, args.action)
 
     if len(target_clusters) == 0:
         return
 
-    nsk_profile = select_nsk_profile(args.target)
+    nsk_profile = select_nsk_profile(args.cluster)
 
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO, format='%(asctime)s -%(levelname)s -on line: %(lineno)d -%(message)s')
 
